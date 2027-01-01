@@ -87,7 +87,7 @@ async function ficheActivite(numero, id) {
         } }, 'Supprimer')))),
       h('div', { className: 'ligne' }, champPhoto('Ajouter des photos', async (fichiers) => {
         toast('Envoi…');
-        try { await sauver(); await ajouterPhotos(champs.jour.value || a.jour, fichiers, id); afficher(); }
+        try { await sauver(); await ajouterPhotos(champs.jour.value || a.jour, fichiers, { activity_id: id }); afficher(); }
         catch (e) { toast(`Photo non envoyée : ${e.message}`); }
       }))),
     h('button', { type: 'button', onclick: async () => {

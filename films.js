@@ -153,11 +153,14 @@ async function ficheFilm(numero, id) {
     } catch (e) { modifie = true; toast(`Non enregistré : ${e.message}`); }
   };
   enAttente = sauver;
+  const mesPhotos = await galerie('film_id', id, () => vu.value || aujourdhui(), f.titre, sauver);
+  if (numero !== rendu) return;
   montrer(h('a', { className: 'bouton', href: '#films' }, '← Mes films'), h('h1', {}, f.titre),
     f.affiche ? h('div', { className: 'grande-affiche' }, affiche(f.affiche, f.titre)) : null, infos(f), f.resume ? h('p', {}, f.resume) : null,
     h('section', { className: 'carte' }, h('label', {}, 'Statut', statut), h('label', {}, 'Vu le', vu), h('label', {}, 'Ma note', note),
       textes.map(([, nom, el]) => h('label', {}, nom, el)),
       h('button', { type: 'button', className: 'plein', onclick: () => { modifie = true; sauver(); } }, 'Enregistrer')),
+    mesPhotos,
     h('button', { type: 'button', onclick: async () => {
       if (!confirm(`Supprimer « ${f.titre} » ?`)) return;
       try { await ok(db.from('films').delete().eq('id', id)); modifie = false; location.hash = 'films'; }

@@ -108,12 +108,15 @@ async function ficheLivre(numero, id) {
     } catch (e) { modifie = true; toast(`Non enregistré : ${e.message}`); }
   };
   enAttente = sauver;
+  const mesPhotos = await galerie('book_id', id, () => fin.value || aujourdhui(), l.titre, sauver);
+  if (numero !== rendu) return;
   montrer(h('a', { className: 'bouton', href: '#livres' }, '← Ma bibliothèque'), h('h1', {}, l.titre),
     l.couverture ? h('div', { className: 'grande-affiche' }, couverture(l)) : null,
     h('p', {}, [l.auteur, l.annee, l.categories].filter(Boolean).join(' · ')), l.resume ? h('p', {}, l.resume) : null,
     h('section', { className: 'carte' }, h('label', {}, 'Statut', statut), h('label', {}, 'Commencé le', debut), h('label', {}, 'Terminé le', fin), h('label', {}, 'Ma note', note),
       textes.map(([, nom, el]) => h('label', {}, nom, el)),
       h('button', { type: 'button', className: 'plein', onclick: () => { modifie = true; sauver(); } }, 'Enregistrer')),
+    mesPhotos,
     h('button', { type: 'button', onclick: async () => {
       if (!confirm(`Supprimer « ${l.titre} » ?`)) return;
       try { await ok(db.from('books').delete().eq('id', id)); modifie = false; location.hash = 'livres'; }

@@ -67,13 +67,13 @@ async function reduire(fichier) {
   toile.getContext('2d').drawImage(image, 0, 0, toile.width, toile.height);
   return new Promise((res, rej) => toile.toBlob((b) => (b ? res(b) : rej(new Error('image illisible'))), 'image/jpeg', 0.8));
 }
-async function ajouterPhotos(jour, fichiers, activite) {
+async function ajouterPhotos(jour, fichiers, lien) {
   const deja = await ok(db.from('photos').select('id').eq('day', jour).eq('is_main', true));
-  let principale = !activite && deja.length === 0;
+  let principale = !lien && deja.length === 0;
   for (const fichier of fichiers) {
     const chemin = `${user.id}/${jour}/${crypto.randomUUID()}.jpg`;
     await ok(db.storage.from('photos').upload(chemin, await reduire(fichier), { contentType: 'image/jpeg' }));
-    await ok(db.from('photos').insert({ day: jour, path: chemin, is_main: principale, ...(activite && { activity_id: activite }) }));
+    await ok(db.from('photos').insert({ day: jour, path: chemin, is_main: principale, ...lien }));
     principale = false;
   }
 }
@@ -93,6 +93,40 @@ function choixHumeur(valeur, action) {
     action(choix);
   } }, nom));
   return h('div', { className: 'humeurs' }, boutons);
+}
+
+// Photos d'un film ou d'un livre : une principale, les autres en secondaires.
+async function galerie(colonne, id, jour, titre, sauver) {
+  const { data, error } = await db.from('photos').select('*').eq(colonne, id).order('created_at');
+  if (error) return null; // photos-culture.sql pas encore lancé
+  const photos = await avecLiens([...data].sort((a, b) => Number(b.item_main) - Number(a.item_main)));
+  const action = async (travail) => {
+    try { await sauver(); await travail(); afficher(); }
+    catch (e) { toast(`Action impossible : ${e.message}`); }
+  };
+  const principale = (photoId) => action(async () => {
+    await ok(db.from('photos').update({ item_main: false }).eq(colonne, id));
+    await ok(db.from('photos').update({ item_main: true }).eq('id', photoId));
+  });
+  return h('section', { className: 'carte ciel' }, h('h2', {}, 'Mes photos'),
+    h('div', { className: 'photos' }, photos.map((p) => h('div', { className: `polaroid${p.item_main ? ' principale' : ''}` },
+      h('img', { src: p.lien, alt: `Photo : ${titre}` }),
+      p.item_main ? null : h('button', { type: 'button', onclick: () => principale(p.id) }, 'En principale'),
+      h('button', { type: 'button', onclick: () => confirm('Supprimer cette photo ?') && action(async () => {
+        await ok(db.storage.from('photos').remove([p.path]));
+        await ok(db.from('photos').delete().eq('id', p.id));
+      }) }, 'Supprimer')))),
+    h('div', { className: 'ligne' }, champPhoto('Ajouter des photos', (fichiers) => {
+      toast('Envoi…');
+      action(async () => {
+        const avant = photos.some((p) => p.item_main);
+        await ajouterPhotos(jour(), fichiers, { [colonne]: id });
+        if (!avant) {
+          const [premiere] = await ok(db.from('photos').select('id').eq(colonne, id).order('created_at').limit(1));
+          await ok(db.from('photos').update({ item_main: true }).eq('id', premiere.id));
+        }
+      });
+    })));
 }
 
 // ---------- Écrans ----------
@@ -375,6 +409,10 @@ async function reglages(numero) {
     groupe('Année et semaine', objectifs.filter((g) => g.period !== 'mois')),
     MOIS.map((nom, i) => groupe(nom[0].toUpperCase() + nom.slice(1), objectifs.filter((g) => g.month === i + 1))),
     carteTmdb(),
+    h('section', { className: 'carte' }, h('label', { className: 'objectif' }, h('input', { type: 'checkbox', checked: document.documentElement.dataset.theme === 'sombre', onchange: (ev) => {
+      document.documentElement.dataset.theme = ev.target.checked ? 'sombre' : '';
+      try { localStorage.setItem('theme', document.documentElement.dataset.theme); } catch {}
+    } }), 'Mode sombre')),
     h('section', { className: 'carte peche' }, h('h2', {}, 'Mes données'),
       h('button', { type: 'button', onclick: () => exporter().catch((e) => toast(`Export impossible : ${e.message}`)) }, 'Télécharger une sauvegarde'),
       h('button', { type: 'button', onclick: () => db.auth.signOut() }, 'Me déconnecter'))
