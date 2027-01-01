@@ -67,13 +67,13 @@ async function reduire(fichier) {
   toile.getContext('2d').drawImage(image, 0, 0, toile.width, toile.height);
   return new Promise((res, rej) => toile.toBlob((b) => (b ? res(b) : rej(new Error('image illisible'))), 'image/jpeg', 0.8));
 }
-async function ajouterPhotos(jour, fichiers) {
+async function ajouterPhotos(jour, fichiers, activite) {
   const deja = await ok(db.from('photos').select('id').eq('day', jour).eq('is_main', true));
-  let principale = deja.length === 0;
+  let principale = !activite && deja.length === 0;
   for (const fichier of fichiers) {
     const chemin = `${user.id}/${jour}/${crypto.randomUUID()}.jpg`;
     await ok(db.storage.from('photos').upload(chemin, await reduire(fichier), { contentType: 'image/jpeg' }));
-    await ok(db.from('photos').insert({ day: jour, path: chemin, is_main: principale }));
+    await ok(db.from('photos').insert({ day: jour, path: chemin, is_main: principale, ...(activite && { activity_id: activite }) }));
     principale = false;
   }
 }
@@ -192,6 +192,9 @@ async function accueil(numero) {
       }), enregistrer)),
     h('section', { className: 'carte sauge' }, h('h2', {}, `Objectifs de ${MOIS[mois - 1]}`),
       objectifs.filter((g) => g.period === 'mois' && g.month === mois).map(caseObjectif)),
+    h('section', { className: 'carte peche' }, h('h2', {}, 'Mes découvertes'),
+      h('p', {}, 'Musique, sorties, apprentissages, projets…'),
+      h('a', { className: 'bouton', href: '#activites' }, 'Ouvrir mes découvertes')),
     h('section', { className: 'carte ciel' }, h('h2', {}, 'Dernières pages'),
       fiches.some(rempli) ? fiches.filter(rempli).slice(0, 3).map((f) => h('a', { className: 'bouton', href: `#jour/${f.day}` }, dateLongue(f.day)))
         : h('p', {}, 'Ta première page t’attend.')),
@@ -210,12 +213,13 @@ async function calendrier(numero) {
     ok(db.from('entries').select('*').gte('day', debut).lte('day', fin)),
     ok(db.from('photos').select('day').gte('day', debut).lte('day', fin))
   ]);
+  const { data: actives } = await db.from('activities').select('jour').gte('jour', debut).lte('jour', fin);
   if (numero !== rendu) return;
   const vides = (new Date(2027, m, 1).getDay() + 6) % 7;
   const cases = Array.from({ length: nombre }, (_, i) => {
     const jour = iso(new Date(2027, m, i + 1));
     const f = fiches.find((x) => x.day === jour);
-    const marques = [f?.texte.trim() && '✎', f?.activites.trim() && '★', photos.some((p) => p.day === jour) && '▣'].filter(Boolean).join('');
+    const marques = [f?.texte.trim() && '✎', (f?.activites.trim() || actives?.some((a) => a.jour === jour)) && '★', photos.some((p) => p.day === jour) && '▣'].filter(Boolean).join('');
     const classes = [(f && rempli(f)) || marques ? 'rempli' : '', jour === iso(new Date()) ? 'aujourdhui' : ''].join(' ');
     return h('a', { href: `#jour/${jour}`, className: classes, 'aria-label': dateLongue(jour) }, String(i + 1), h('small', {}, marques));
   });
@@ -235,6 +239,7 @@ async function fiche(numero, jour) {
   ]);
   const avec = await avecLiens(photos);
   const objectifs = await lireObjectifs();
+  const { data: duJour } = await db.from('activities').select('*').eq('jour', jour);
   if (numero !== rendu) return;
 
   const valeurs = { mood: donnees?.mood ?? null, texte: '', activites: '', souvenir: '', citation: '' };
@@ -303,6 +308,8 @@ async function fiche(numero, jour) {
     h('section', { className: 'carte rose' }, h('h2', {}, 'Mon humeur'), choixHumeur(valeurs.mood, (v) => changer('mood', v))),
     h('section', { className: 'carte' }, CHAMPS.map(([c, nom]) => h('label', {}, nom, h('textarea', { value: valeurs[c], oninput: (ev) => changer(c, ev.target.value) }))),
       h('button', { type: 'button', className: 'plein', onclick: () => { modifie = true; sauver(); } }, 'Enregistrer'), etat),
+    h('section', { className: 'carte vanille' }, h('h2', {}, 'Découvertes du jour'), (duJour ?? []).map(ligneActivite),
+      h('a', { className: 'bouton', href: '#activites' }, 'Ajouter une activité')),
     h('section', { className: 'carte ciel' }, h('h2', {}, 'Photos'), h('div', { className: 'photos' }, avec.map(polaroid)),
       h('div', { className: 'ligne' }, champPhoto('Ajouter des photos', (fichiers) => { toast('Envoi…'); action(() => ajouterPhotos(jour, fichiers)); }))),
     h('section', { className: 'carte sauge' }, h('h2', {}, `Objectifs de ${MOIS[mois - 1]}`),
@@ -328,7 +335,8 @@ async function exporter() {
   const { data: mesFilms } = await db.from('films').select('*');
   const { data: mesLivres } = await db.from('books').select('*');
   const { data: mesTextes } = await db.from('writings').select('*');
-  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals, films: mesFilms ?? [], livres: mesLivres ?? [], textes: mesTextes ?? [] })], { type: 'application/json' }));
+  const { data: mesActivites } = await db.from('activities').select('*');
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals, films: mesFilms ?? [], livres: mesLivres ?? [], textes: mesTextes ?? [], activites: mesActivites ?? [] })], { type: 'application/json' }));
   h('a', { href: url, download: `journal-2027-${iso(new Date())}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
@@ -385,6 +393,7 @@ async function afficher() {
     else if (page === 'films') await films(numero, parametre, location.hash.split('/')[2]);
     else if (page === 'livres') await livres(numero, parametre);
     else if (page === 'ecrire') await ecrire(numero, parametre);
+    else if (page === 'activites') await activites(numero, parametre);
     else if (page === 'reglages') await reglages(numero);
     else await accueil(numero);
   } catch (e) {
