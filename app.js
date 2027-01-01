@@ -142,8 +142,11 @@ async function accueil(numero) {
   const annuels = objectifs.filter((g) => g.period === 'annee');
   const semaine = objectifs.filter((g) => g.period === 'semaine');
 
-  const compteur = (g) => g.seed_key === 'films' && vus ? h('div', {}, h('strong', {}, `${vus.length}/${g.target}`), g.title,
-    h('a', { className: 'bouton', href: '#films' }, 'Voir')) : h('div', {}, h('strong', {}, `${g.progress}/${g.target}`), g.title,
+  const { data: lus } = await db.from('books').select('id').eq('statut', 'termine').gte('fin', '2027-01-01').lte('fin', '2027-12-31');
+  if (numero !== rendu) return;
+  const auto = { films: [vus, '#films'], livres: [lus, '#livres'] };
+  const compteur = (g) => auto[g.seed_key]?.[0] ? h('div', {}, h('strong', {}, `${auto[g.seed_key][0].length}/${g.target}`), g.title,
+    h('a', { className: 'bouton', href: auto[g.seed_key][1] }, 'Voir')) : h('div', {}, h('strong', {}, `${g.progress}/${g.target}`), g.title,
     h('div', { className: 'ligne' }, [-1, 1].map((pas) => h('button', { type: 'button', className: 'grand', 'aria-label': `${pas > 0 ? 'Ajouter' : 'Retirer'} : ${g.title}`, onclick: async () => {
       try {
         await ok(db.from('goals').update({ progress: Math.max(0, g.progress + pas) }).eq('id', g.id));
@@ -167,7 +170,7 @@ async function accueil(numero) {
   } }, 'Enregistrer');
 
   montrer(
-    h('header', {}, h('p', { className: 'date' }, dateLongue(jour)), h('h1', {}, 'My 2027 Journal'),
+    h('header', {}, h('div', { className: 'entre' }, h('p', { className: 'date' }, dateLongue(jour)), h('a', { className: 'bouton', href: '#reglages' }, 'Réglages')), h('h1', {}, 'My 2027 Journal'),
       h('p', { className: 'manuscrit' }, 'Pas une année parfaite, une année dont on se souviendra.')),
     h('section', { className: 'carte' },
       h('div', { className: 'entre' }, h('h2', {}, 'Mon année'), h('span', {}, `Jour ${numeroJour} sur 365`)),
@@ -318,7 +321,8 @@ async function exporter() {
     p.image = await new Promise((res) => { const l = new FileReader(); l.onload = () => res(l.result); l.readAsDataURL(blob); });
   }
   const { data: mesFilms } = await db.from('films').select('*');
-  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals, films: mesFilms ?? [] })], { type: 'application/json' }));
+  const { data: mesLivres } = await db.from('books').select('*');
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals, films: mesFilms ?? [], livres: mesLivres ?? [] })], { type: 'application/json' }));
   h('a', { href: url, download: `journal-2027-${iso(new Date())}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
@@ -373,6 +377,7 @@ async function afficher() {
     if (page === 'calendrier') await calendrier(numero);
     else if (page === 'jour') await fiche(numero, /^2027-\d\d-\d\d$/.test(parametre) ? parametre : aujourdhui());
     else if (page === 'films') await films(numero, parametre, location.hash.split('/')[2]);
+    else if (page === 'livres') await livres(numero, parametre);
     else if (page === 'reglages') await reglages(numero);
     else await accueil(numero);
   } catch (e) {
