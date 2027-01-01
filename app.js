@@ -21,6 +21,7 @@ function h(tag, props = {}, ...enfants) {
   el.append(...enfants.flat().filter((e) => e !== null && e !== undefined && e !== false));
   return el;
 }
+const montrer = (...e) => app.replaceChildren(...e.flat().filter(Boolean));
 function toast(message) {
   const t = document.getElementById('toast');
   t.textContent = message;
@@ -100,7 +101,7 @@ function connexion() {
   const email = h('input', { type: 'email', required: true, autocomplete: 'username' });
   const motDePasse = h('input', { type: 'password', required: true, autocomplete: 'current-password' });
   const bouton = h('button', { className: 'plein' }, 'Entrer');
-  app.replaceChildren(
+  montrer(
     h('h1', {}, 'My 2027 Journal'),
     h('p', { className: 'manuscrit' }, 'Ton petit espace à toi.'),
     h('form', { className: 'carte rose scotch', onsubmit: async (ev) => {
@@ -162,7 +163,7 @@ async function accueil(numero) {
     } catch (e) { toast(`Non enregistré : ${e.message}`); enregistrer.disabled = false; }
   } }, 'Enregistrer');
 
-  app.replaceChildren(
+  montrer(
     h('header', {}, h('p', { className: 'date' }, dateLongue(jour)), h('h1', {}, 'My 2027 Journal'),
       h('p', { className: 'manuscrit' }, 'Pas une année parfaite, une année dont on se souviendra.')),
     h('section', { className: 'carte' },
@@ -208,7 +209,7 @@ async function calendrier(numero) {
     return h('a', { href: `#jour/${jour}`, className: classes, 'aria-label': dateLongue(jour) }, String(i + 1), h('small', {}, marques));
   });
   const fleche = (pas, texte, nom) => h('button', { type: 'button', disabled: m + pas < 0 || m + pas > 11, 'aria-label': nom, onclick: () => { moisAffiche = m + pas; afficher(); } }, texte);
-  app.replaceChildren(
+  montrer(
     h('div', { className: 'entre' }, fleche(-1, '←', 'Mois précédent'), h('h1', {}, `${MOIS[m]} 2027`), fleche(1, '→', 'Mois suivant')),
     h('div', { className: 'calendrier' }, ['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d) => h('span', { className: 'entete' }, d)),
       Array.from({ length: vides }, () => h('span')), cases),
@@ -285,7 +286,7 @@ async function fiche(numero, jour) {
     }) }, 'Supprimer'));
 
   const mois = dateDe(jour).getMonth() + 1;
-  app.replaceChildren(
+  montrer(
     h('div', { className: 'entre' }, voisin(-1, '← Veille'), voisin(1, 'Lendemain →')),
     h('h1', {}, dateLongue(jour)),
     h('section', { className: 'carte rose' }, h('h2', {}, 'Mon humeur'), choixHumeur(valeurs.mood, (v) => changer('mood', v))),
@@ -338,7 +339,7 @@ async function reglages(numero) {
   const nouveau = h('input', { type: 'text', required: true });
   const groupe = (titre, liste) => liste.length ? h('section', { className: 'carte' }, h('h2', {}, titre), liste.map(ligne)) : null;
 
-  app.replaceChildren(
+  montrer(
     h('h1', {}, 'Réglages'),
     h('form', { className: 'carte vanille', onsubmit: (ev) => {
       ev.preventDefault();
@@ -370,7 +371,7 @@ async function afficher() {
     else await accueil(numero);
   } catch (e) {
     if (numero !== rendu) return;
-    app.replaceChildren(h('h1', {}, 'Oups'), h('p', {}, `Impossible de charger : ${e.message}`), h('button', { type: 'button', onclick: afficher }, 'Réessayer'));
+    montrer(h('h1', {}, 'Oups'), h('p', {}, `Impossible de charger : ${e.message}`), h('button', { type: 'button', onclick: afficher }, 'Réessayer'));
   }
 }
 
