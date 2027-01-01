@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#FFF9F4">
+  <title>My 2027 Journal</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@400;500;700&family=Caveat:wght@600&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app" aria-live="polite"><p>Chargement…</p></main>
+  <nav id="nav" aria-label="Navigation principale" hidden>
+    <a href="#accueil" data-page="accueil">Accueil</a>
+    <a href="#calendrier" data-page="calendrier">Calendrier</a>
+    <a href="#jour" data-page="jour">Journal</a>
+    <a href="#reglages" data-page="reglages">Réglages</a>
+  </nav>
+  <div id="toast" role="status" hidden></div>
+  <script src="vendor/supabase.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
