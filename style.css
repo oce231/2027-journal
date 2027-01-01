@@ -63,3 +63,4 @@ textarea.long { min-height: 320px; }
 #carte { height: 420px; border-radius: 20px; flex: none; z-index: 0; }
 nav { z-index: 10; }
 #toast { z-index: 11; }
+.citation { white-space: pre-line; overflow-wrap: anywhere; }

@@ -180,6 +180,7 @@ async function accueil(numero) {
     h('section', { className: 'carte' },
       h('div', { className: 'entre' }, h('h2', {}, 'Mon année'), h('span', {}, `Jour ${numeroJour} sur 365`)),
       h('div', { className: 'barre' }, h('div', { style: `width:${(numeroJour / 365) * 100}%` })),
+      h('a', { className: 'bouton', href: '#bilan' }, 'Bilan et rétrospective'),
       h('div', { className: 'stats' }, annuels.map(compteur),
         semaine.map((g, i) => h('div', {}, h('strong', {}, i === 0 ? `${ecritures}/${g.target}` : `${g.progress}/${g.target}`), i === 0 ? 'écritures cette semaine' : g.title)))),
     h('section', { className: 'carte rose scotch' }, h('h2', {}, 'Aujourd’hui, je me sens…'),
@@ -338,7 +339,8 @@ async function exporter() {
   const { data: mesTextes } = await db.from('writings').select('*');
   const { data: mesActivites } = await db.from('activities').select('*');
   const { data: mesEnvies } = await db.from('wishes').select('*');
-  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals, films: mesFilms ?? [], livres: mesLivres ?? [], textes: mesTextes ?? [], activites: mesActivites ?? [], envies: mesEnvies ?? [] })], { type: 'application/json' }));
+  const { data: mesBilans } = await db.from('reviews').select('*');
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals, films: mesFilms ?? [], livres: mesLivres ?? [], textes: mesTextes ?? [], activites: mesActivites ?? [], envies: mesEnvies ?? [], bilans: mesBilans ?? [] })], { type: 'application/json' }));
   h('a', { href: url, download: `journal-2027-${iso(new Date())}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
@@ -398,6 +400,7 @@ async function afficher() {
     else if (page === 'activites') await activites(numero, parametre);
     else if (page === 'carte') await pageCarte(numero);
     else if (page === 'envies') await envies(numero);
+    else if (page === 'bilan') await bilan(numero, parametre);
     else if (page === 'reglages') await reglages(numero);
     else await accueil(numero);
   } catch (e) {
