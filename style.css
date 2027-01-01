@@ -65,3 +65,4 @@ textarea.long { min-height: 320px; }
 nav { z-index: 10; }
 #toast { z-index: 11; }
 .citation { white-space: pre-line; overflow-wrap: anywhere; }
+.trois { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; overflow-wrap: anywhere; }

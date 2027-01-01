@@ -9,6 +9,7 @@ async function bilan(numero, parametre) {
   const lire = async (table) => (await db.from(table).select('*')).data ?? [];
   const [fiches, textes, filmsTous, livresTous, actives, envies, photos] = await Promise.all(
     ['entries', 'writings', 'films', 'books', 'activities', 'wishes', 'photos'].map(lire));
+  const [coches, objectifs] = await Promise.all(['habit_logs', 'goals'].map(lire));
   const note = m ? await db.from('reviews').select('texte').eq('month', m).maybeSingle() : null;
 
   const f = fiches.filter((x) => dans(x.day)).sort((a, b) => a.day.localeCompare(b.day));
@@ -59,6 +60,8 @@ async function bilan(numero, parametre) {
       h('div', { className: 'entre' }, h('span', {}, nom), h('span', {}, `${n} jour${n > 1 ? 's' : ''}`)),
       h('div', { className: 'barre' }, h('div', { style: `width:${(n / maximum) * 100}%` }))))),
     ressenti,
+    liste('Habitudes', objectifs.map((g) => [g, coches.filter((c) => c.goal_id === g.id && dans(c.day)).length]).filter(([, n]) => n)
+      .map(([g, n]) => h('p', {}, `${g.title} : ${n} jour${n > 1 ? 's' : ''}`)), 'sauge'),
     images.length ? h('section', {}, h('h2', {}, 'En images'), h('div', { className: 'photos' }, images.map((p) =>
       h('a', { className: 'polaroid', href: `#jour/${p.day}` }, h('img', { src: p.lien, alt: `Photo du ${dateCourte(p.day)}` }), h('span', {}, dateCourte(p.day)))))) : null,
     liste('Activités', faites.map(ligneActivite), 'ciel'),

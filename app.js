@@ -208,6 +208,25 @@ async function accueil(numero) {
     } catch (e) { toast(`Non enregistré : ${e.message}`); enregistrer.disabled = false; }
   } }, 'Enregistrer');
 
+  // Habitudes : une coche par jour, l'historique est conservé.
+  const { data: coches, error: sansHabitudes } = await db.from('habit_logs').select('*').gte('day', lundi).lte('day', jour);
+  const dernier = async (table) => (await db.from(table).select('*').order('created_at', { ascending: false }).limit(3)).data ?? [];
+  const [derniersFilms, derniersLivres, { data: envies }] = await Promise.all([dernier('films'), dernier('books'), db.from('wishes').select('*').is('fait_le', null).order('created_at').limit(3)]);
+  if (numero !== rendu) return;
+  const habitudes = objectifs.filter((g) => g.period === 'jour' || (g.period === 'semaine' && g.seed_key !== 'ecriture'));
+  const habitude = (g) => {
+    const faits = (coches ?? []).filter((c) => c.goal_id === g.id);
+    const suivi = g.period === 'semaine' ? ` (${faits.length}/${g.target} cette semaine)` : '';
+    return h('label', { className: 'objectif' }, h('input', { type: 'checkbox', checked: faits.some((c) => c.day === jour), onchange: async (ev) => {
+      try {
+        if (ev.target.checked) await ok(db.from('habit_logs').upsert({ user_id: user.id, goal_id: g.id, day: jour }));
+        else await ok(db.from('habit_logs').delete().eq('goal_id', g.id).eq('day', jour));
+        afficher();
+      } catch (e) { ev.target.checked = !ev.target.checked; toast(`Non enregistré : ${e.message}`); }
+    } }), `${g.title}${suivi}`);
+  };
+  const vignettes = (liste, page, image) => h('div', { className: 'trois' }, liste.map((x) => h('a', { className: 'polaroid', href: `#${page}/${x.id}` }, image(x), h('span', {}, x.titre))));
+
   montrer(
     h('header', {}, h('div', { className: 'entre' }, h('p', { className: 'date' }, dateLongue(jour)), h('a', { className: 'bouton', href: '#reglages' }, 'Réglages')), h('h1', {}, 'My 2027 Journal'),
       h('p', { className: 'manuscrit' }, 'Pas une année parfaite, une année dont on se souviendra.')),
@@ -216,7 +235,7 @@ async function accueil(numero) {
       h('div', { className: 'barre' }, h('div', { style: `width:${(numeroJour / 365) * 100}%` })),
       h('a', { className: 'bouton', href: '#bilan' }, 'Bilan et rétrospective'),
       h('div', { className: 'stats' }, annuels.map(compteur),
-        semaine.map((g, i) => h('div', {}, h('strong', {}, i === 0 ? `${ecritures}/${g.target}` : `${g.progress}/${g.target}`), i === 0 ? 'écritures cette semaine' : g.title)))),
+        semaine.filter((g) => g.seed_key === 'ecriture').map((g) => h('div', {}, h('strong', {}, `${ecritures}/${g.target}`), 'écritures cette semaine')))),
     h('section', { className: 'carte rose scotch' }, h('h2', {}, 'Aujourd’hui, je me sens…'),
       choixHumeur(humeur, (v) => { humeur = v; }),
       h('label', {}, 'Une phrase pour aujourd’hui', phrase),
@@ -227,6 +246,13 @@ async function accueil(numero) {
       }), enregistrer)),
     h('section', { className: 'carte sauge' }, h('h2', {}, `Objectifs de ${MOIS[mois - 1]}`),
       objectifs.filter((g) => g.period === 'mois' && g.month === mois).map(caseObjectif)),
+    sansHabitudes ? null : h('section', { className: 'carte vanille' }, h('h2', {}, 'Mes habitudes du jour'),
+      habitudes.length ? habitudes.map(habitude) : h('a', { className: 'bouton', href: '#reglages' }, 'Créer une habitude')),
+    derniersFilms.length ? h('section', {}, h('h2', {}, 'Derniers films'), vignettes(derniersFilms, 'films', affiche)) : null,
+    derniersLivres.length ? h('section', {}, h('h2', {}, 'Derniers livres'), vignettes(derniersLivres, 'livres', couverture)) : null,
+    h('section', { className: 'carte lavande' }, h('h2', {}, 'Prochains défis'),
+      (envies ?? []).length ? envies.map((w) => h('p', {}, `☆ ${w.titre}`)) : h('p', {}, 'Rien de prévu pour l’instant.'),
+      h('a', { className: 'bouton', href: '#envies' }, 'Voir mes envies')),
     h('section', { className: 'carte peche' }, h('h2', {}, 'Mes découvertes'),
       h('p', {}, 'Musique, sorties, apprentissages, projets…'),
       h('a', { className: 'bouton', href: '#activites' }, 'Ouvrir mes découvertes'),
@@ -374,7 +400,8 @@ async function exporter() {
   const { data: mesActivites } = await db.from('activities').select('*');
   const { data: mesEnvies } = await db.from('wishes').select('*');
   const { data: mesBilans } = await db.from('reviews').select('*');
-  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals, films: mesFilms ?? [], livres: mesLivres ?? [], textes: mesTextes ?? [], activites: mesActivites ?? [], envies: mesEnvies ?? [], bilans: mesBilans ?? [] })], { type: 'application/json' }));
+  const { data: mesCoches } = await db.from('habit_logs').select('*');
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals, films: mesFilms ?? [], livres: mesLivres ?? [], textes: mesTextes ?? [], activites: mesActivites ?? [], envies: mesEnvies ?? [], bilans: mesBilans ?? [], habitudes: mesCoches ?? [] })], { type: 'application/json' }));
   h('a', { href: url, download: `journal-2027-${iso(new Date())}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
@@ -389,24 +416,26 @@ async function reglages(numero) {
   };
   const ligne = (g) => {
     const titre = h('input', { type: 'text', value: g.title, 'aria-label': 'Nom de l’objectif' });
-    const cible = g.period === 'mois' ? null : h('input', { type: 'number', min: 1, value: g.target, 'aria-label': `Nombre visé : ${g.title}`, style: 'width:80px' });
+    const cible = g.period === 'mois' || g.period === 'jour' ? null : h('input', { type: 'number', min: 1, value: g.target, 'aria-label': `Nombre visé : ${g.title}`, style: 'width:80px' });
     return h('div', { className: 'ligne' }, h('div', { className: 'grand' }, titre), cible,
       h('button', { type: 'button', onclick: () => executer(() => ok(db.from('goals').update({ title: titre.value.trim() || g.title, target: Math.max(1, Number(cible?.value) || g.target) }).eq('id', g.id)), 'Modifié') }, 'OK'),
       h('button', { type: 'button', 'aria-label': `Supprimer : ${g.title}`, onclick: () => confirm(`Supprimer « ${g.title} » ?`) && executer(() => ok(db.from('goals').update({ deleted_at: new Date().toISOString() }).eq('id', g.id)), 'Supprimé') }, '✕'));
   };
-  const periode = h('select', {}, h('option', { value: '0' }, 'Toute l’année'), MOIS.map((nom, i) => h('option', { value: String(i + 1) }, nom)));
+  const periode = h('select', {}, h('option', { value: '0' }, 'Toute l’année'), h('option', { value: 'jour' }, 'Habitude : chaque jour'), h('option', { value: 'semaine' }, 'Habitude : chaque semaine'), MOIS.map((nom, i) => h('option', { value: String(i + 1) }, nom)));
   periode.value = String(dateDe(aujourdhui()).getMonth() + 1);
   const nouveau = h('input', { type: 'text', required: true });
+  const fois = h('input', { type: 'number', min: 1, value: 1 });
   const groupe = (titre, liste) => liste.length ? h('section', { className: 'carte' }, h('h2', {}, titre), liste.map(ligne)) : null;
 
   montrer(
     h('h1', {}, 'Réglages'),
     h('form', { className: 'carte vanille', onsubmit: (ev) => {
       ev.preventDefault();
-      const m = Number(periode.value);
-      executer(() => ok(db.from('goals').insert({ period: m ? 'mois' : 'annee', month: m || null, title: nouveau.value.trim() })), 'Objectif ajouté');
-    } }, h('h2', {}, 'Nouvel objectif'), h('label', {}, 'Quoi ?', nouveau), h('label', {}, 'Quand ?', periode), h('button', { className: 'plein' }, 'Ajouter')),
-    groupe('Année et semaine', objectifs.filter((g) => g.period !== 'mois')),
+      const habitude = ['jour', 'semaine'].includes(periode.value) ? periode.value : null;
+      const m = habitude ? 0 : Number(periode.value);
+      executer(() => ok(db.from('goals').insert({ period: habitude ?? (m ? 'mois' : 'annee'), month: m || null, title: nouveau.value.trim(), target: habitude === 'jour' || m ? 1 : Math.max(1, Number(fois.value) || 1) })), 'Objectif ajouté');
+    } }, h('h2', {}, 'Nouvel objectif'), h('label', {}, 'Quoi ?', nouveau), h('label', {}, 'Quand ?', periode), h('label', {}, 'Combien de fois ? (année ou semaine)', fois), h('button', { className: 'plein' }, 'Ajouter')),
+    groupe('Année et habitudes', objectifs.filter((g) => g.period !== 'mois')),
     MOIS.map((nom, i) => groupe(nom[0].toUpperCase() + nom.slice(1), objectifs.filter((g) => g.month === i + 1))),
     carteTmdb(),
     h('section', { className: 'carte' }, h('label', { className: 'objectif' }, h('input', { type: 'checkbox', checked: document.documentElement.dataset.theme === 'sombre', onchange: (ev) => {
