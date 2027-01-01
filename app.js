@@ -132,6 +132,8 @@ async function accueil(numero) {
     ok(db.from('photos').select('*').order('created_at', { ascending: false }).limit(4))
   ]);
   const recentes = await avecLiens(photos);
+  // Si le script films.sql n'est pas encore lancé, on garde le compteur manuel.
+  const { data: vus } = await db.from('films').select('id').eq('statut', 'termine').gte('vu_le', '2027-01-01').lte('vu_le', '2027-12-31');
   if (numero !== rendu) return;
 
   const numeroJour = Math.round((dateDe(jour) - new Date(2027, 0, 1)) / 86400000) + 1;
@@ -140,7 +142,8 @@ async function accueil(numero) {
   const annuels = objectifs.filter((g) => g.period === 'annee');
   const semaine = objectifs.filter((g) => g.period === 'semaine');
 
-  const compteur = (g) => h('div', {}, h('strong', {}, `${g.progress}/${g.target}`), g.title,
+  const compteur = (g) => g.seed_key === 'films' && vus ? h('div', {}, h('strong', {}, `${vus.length}/${g.target}`), g.title,
+    h('a', { className: 'bouton', href: '#films' }, 'Voir')) : h('div', {}, h('strong', {}, `${g.progress}/${g.target}`), g.title,
     h('div', { className: 'ligne' }, [-1, 1].map((pas) => h('button', { type: 'button', className: 'grand', 'aria-label': `${pas > 0 ? 'Ajouter' : 'Retirer'} : ${g.title}`, onclick: async () => {
       try {
         await ok(db.from('goals').update({ progress: Math.max(0, g.progress + pas) }).eq('id', g.id));
@@ -314,7 +317,8 @@ async function exporter() {
     const blob = await ok(db.storage.from('photos').download(p.path));
     p.image = await new Promise((res) => { const l = new FileReader(); l.onload = () => res(l.result); l.readAsDataURL(blob); });
   }
-  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals })], { type: 'application/json' }));
+  const { data: mesFilms } = await db.from('films').select('*');
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals, films: mesFilms ?? [] })], { type: 'application/json' }));
   h('a', { href: url, download: `journal-2027-${iso(new Date())}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
@@ -348,6 +352,7 @@ async function reglages(numero) {
     } }, h('h2', {}, 'Nouvel objectif'), h('label', {}, 'Quoi ?', nouveau), h('label', {}, 'Quand ?', periode), h('button', { className: 'plein' }, 'Ajouter')),
     groupe('Année et semaine', objectifs.filter((g) => g.period !== 'mois')),
     MOIS.map((nom, i) => groupe(nom[0].toUpperCase() + nom.slice(1), objectifs.filter((g) => g.month === i + 1))),
+    carteTmdb(),
     h('section', { className: 'carte peche' }, h('h2', {}, 'Mes données'),
       h('button', { type: 'button', onclick: () => exporter().catch((e) => toast(`Export impossible : ${e.message}`)) }, 'Télécharger une sauvegarde'),
       h('button', { type: 'button', onclick: () => db.auth.signOut() }, 'Me déconnecter'))
@@ -367,6 +372,7 @@ async function afficher() {
   try {
     if (page === 'calendrier') await calendrier(numero);
     else if (page === 'jour') await fiche(numero, /^2027-\d\d-\d\d$/.test(parametre) ? parametre : aujourdhui());
+    else if (page === 'films') await films(numero, parametre, location.hash.split('/')[2]);
     else if (page === 'reglages') await reglages(numero);
     else await accueil(numero);
   } catch (e) {
