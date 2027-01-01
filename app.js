@@ -194,7 +194,8 @@ async function accueil(numero) {
       objectifs.filter((g) => g.period === 'mois' && g.month === mois).map(caseObjectif)),
     h('section', { className: 'carte peche' }, h('h2', {}, 'Mes découvertes'),
       h('p', {}, 'Musique, sorties, apprentissages, projets…'),
-      h('a', { className: 'bouton', href: '#activites' }, 'Ouvrir mes découvertes')),
+      h('a', { className: 'bouton', href: '#activites' }, 'Ouvrir mes découvertes'),
+      h('div', { className: 'ligne' }, h('a', { className: 'bouton grand', href: '#carte' }, 'Ma carte'), h('a', { className: 'bouton grand', href: '#envies' }, 'Mes envies'))),
     h('section', { className: 'carte ciel' }, h('h2', {}, 'Dernières pages'),
       fiches.some(rempli) ? fiches.filter(rempli).slice(0, 3).map((f) => h('a', { className: 'bouton', href: `#jour/${f.day}` }, dateLongue(f.day)))
         : h('p', {}, 'Ta première page t’attend.')),
@@ -336,7 +337,8 @@ async function exporter() {
   const { data: mesLivres } = await db.from('books').select('*');
   const { data: mesTextes } = await db.from('writings').select('*');
   const { data: mesActivites } = await db.from('activities').select('*');
-  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals, films: mesFilms ?? [], livres: mesLivres ?? [], textes: mesTextes ?? [], activites: mesActivites ?? [] })], { type: 'application/json' }));
+  const { data: mesEnvies } = await db.from('wishes').select('*');
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals, films: mesFilms ?? [], livres: mesLivres ?? [], textes: mesTextes ?? [], activites: mesActivites ?? [], envies: mesEnvies ?? [] })], { type: 'application/json' }));
   h('a', { href: url, download: `journal-2027-${iso(new Date())}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
@@ -394,6 +396,8 @@ async function afficher() {
     else if (page === 'livres') await livres(numero, parametre);
     else if (page === 'ecrire') await ecrire(numero, parametre);
     else if (page === 'activites') await activites(numero, parametre);
+    else if (page === 'carte') await pageCarte(numero);
+    else if (page === 'envies') await envies(numero);
     else if (page === 'reglages') await reglages(numero);
     else await accueil(numero);
   } catch (e) {

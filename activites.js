@@ -57,7 +57,13 @@ async function ficheActivite(numero, id) {
       const valeurs = Object.fromEntries(Object.entries(champs).map(([c, el]) => [c, el.value]));
       valeurs.titre = valeurs.titre.trim() || a.titre;
       valeurs.jour = valeurs.jour || a.jour;
+      // Position sur la carte (seulement si carte.sql a été lancé).
+      if ('lat' in a && valeurs.lieu.trim() !== a.lieu.trim()) {
+        try { Object.assign(valeurs, valeurs.lieu.trim() ? await localiser(valeurs.lieu) : { lat: null, lon: null }); }
+        catch { Object.assign(valeurs, { lat: null, lon: null }); } // à replacer depuis la carte
+      }
       await ok(db.from('activities').update(valeurs).eq('id', id));
+      a.lieu = valeurs.lieu;
       await ok(db.from('photos').update({ day: valeurs.jour }).eq('activity_id', id));
       toast('Enregistré');
     } catch (e) { modifie = true; toast(`Non enregistré : ${e.message}`); }
