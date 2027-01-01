@@ -1,5 +1,5 @@
 // Réseau d'abord (toujours la dernière version), cache en secours. Les données Supabase ne sont jamais mises en cache.
-const CACHE = 'journal-v11';
+const CACHE = 'journal-v12';
 const FICHIERS = ['./', 'index.html', 'style.css', 'app.js', 'films.js', 'livres.js', 'ecriture.js', 'activites.js', 'carte.js', 'bilan.js', 'vendor/leaflet.js', 'vendor/leaflet.css', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));

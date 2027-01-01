@@ -42,6 +42,14 @@ async function ajouterLivre(livre) {
   return ajoute.id;
 }
 
+// Les livres terminés, rangés sur une étagère.
+function etagere(lus) {
+  const tries = [...lus].sort((a, b) => (a.fin || '').localeCompare(b.fin || ''));
+  return h('section', {}, h('h2', {}, 'Mon étagère'), h('div', { className: 'etagere' }, tries.map((l, i) =>
+    h('a', { className: `dos ${['rose', 'lavande', 'ciel', 'sauge', 'vanille', 'peche'][i % 6]}`, href: `#livres/${l.id}`,
+      style: `height:${150 + (l.titre.length % 4) * 14}px`, title: `${l.titre} ${l.auteur}`.trim() }, h('span', {}, l.titre)))));
+}
+
 async function livres(numero, id) {
   if (id) return ficheLivre(numero, id);
   const liste = await ok(db.from('books').select('*').order('created_at', { ascending: false }));
@@ -76,6 +84,7 @@ async function livres(numero, id) {
     aLire.length ? h('button', { type: 'button', className: 'plein', onclick: () => { location.hash = `livres/${aLire[Math.floor(Math.random() * aLire.length)].id}`; } }, 'Choisis ma prochaine lecture') : null,
     Object.entries(LECTURES).map(([s, nom]) => {
       const groupe = liste.filter((l) => l.statut === s);
+      if (s === 'termine' && groupe.length) return etagere(groupe);
       return groupe.length ? h('section', {}, h('h2', {}, nom), h('div', { className: 'photos' }, groupe.map((l) =>
         h('a', { className: 'polaroid', href: `#livres/${l.id}` }, couverture(l), h('span', {}, l.note ? `${l.titre} ${'★'.repeat(l.note)}` : l.titre))))) : null;
     })

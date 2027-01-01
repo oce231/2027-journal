@@ -37,6 +37,17 @@ async function detailsFilm(id) {
 const infos = (f) => h('p', {}, [f.annee, f.realisateur, f.pays, f.genres, f.duree && `${f.duree} min`].filter(Boolean).join(' · '));
 const vignette = (lien, f, legende) => h('a', { className: 'polaroid', href: lien }, affiche(f.affiche, f.titre), h('span', {}, legende));
 
+// Les films terminés, présentés comme une collection de billets.
+function billets(vus) {
+  const tries = [...vus].sort((a, b) => (a.vu_le || '').localeCompare(b.vu_le || ''));
+  return h('section', {}, h('h2', {}, 'Mes billets de cinéma'), h('div', { className: 'textes' }, tries.map((f, i) =>
+    h('a', { className: `billet ${['rose', 'vanille', 'ciel', 'peche'][i % 4]}`, href: `#films/${f.id}` },
+      h('span', { className: 'billet-numero' }, `N° ${String(i + 1).padStart(2, '0')}`),
+      h('span', { className: 'billet-corps' }, h('strong', {}, f.titre),
+        h('span', {}, f.vu_le ? `Séance du ${dateCourte(f.vu_le)}` : 'Date non notée'),
+        f.note ? h('span', {}, '★'.repeat(f.note) + '☆'.repeat(5 - f.note)) : null))).reverse()));
+}
+
 async function films(numero, parametre, id) {
   if (parametre === 'apercu') return apercuFilm(numero, Number(id));
   if (parametre) return ficheFilm(numero, parametre);
@@ -110,6 +121,7 @@ async function films(numero, parametre, id) {
     message, resultats,
     Object.entries(STATUTS).map(([s, nom]) => {
       const groupe = liste.filter((f) => f.statut === s);
+      if (s === 'termine' && groupe.length) return billets(groupe);
       return groupe.length ? h('section', {}, h('h2', {}, nom), h('div', { className: 'photos' }, groupe.map((f) => vignette(`#films/${f.id}`, f, f.note ? `${f.titre} ${'★'.repeat(f.note)}` : f.titre)))) : null;
     }),
     h('p', { className: 'mention' }, 'This product uses the TMDB API but is not endorsed or certified by TMDB.')
