@@ -248,7 +248,7 @@ async function accueil(numero) {
       objectifs.filter((g) => g.period === 'mois' && g.month === mois).map(caseObjectif)),
     sansHabitudes ? null : h('section', { className: 'carte vanille' }, h('h2', {}, 'Mes habitudes du jour'),
       habitudes.length ? habitudes.map(habitude) : h('a', { className: 'bouton', href: '#reglages' }, 'Créer une habitude')),
-    derniersFilms.length ? h('section', {}, h('h2', {}, 'Derniers films'), vignettes(derniersFilms, 'films', affiche)) : null,
+    derniersFilms.length ? h('section', {}, h('h2', {}, 'Derniers films'), vignettes(derniersFilms, 'films', (f) => affiche(f.affiche, f.titre))) : null,
     derniersLivres.length ? h('section', {}, h('h2', {}, 'Derniers livres'), vignettes(derniersLivres, 'livres', couverture)) : null,
     h('section', { className: 'carte lavande' }, h('h2', {}, 'Prochains défis'),
       (envies ?? []).length ? envies.map((w) => h('p', {}, `☆ ${w.titre}`)) : h('p', {}, 'Rien de prévu pour l’instant.'),
