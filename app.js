@@ -138,7 +138,12 @@ async function accueil(numero) {
 
   const numeroJour = Math.round((dateDe(jour) - new Date(2027, 0, 1)) / 86400000) + 1;
   const lundi = lundiDe(jour);
-  const ecritures = fiches.filter((f) => f.day >= lundi && f.day <= jour && f.texte.trim()).length;
+  const { data: ecrits } = await db.from('writings').select('jour,contenu').gte('jour', lundi).lte('jour', jour);
+  if (numero !== rendu) return;
+  const ecritures = new Set([
+    ...fiches.filter((f) => f.day >= lundi && f.day <= jour && f.texte.trim()).map((f) => f.day),
+    ...(ecrits ?? []).filter((t) => t.contenu.trim()).map((t) => t.jour)
+  ]).size;
   const annuels = objectifs.filter((g) => g.period === 'annee');
   const semaine = objectifs.filter((g) => g.period === 'semaine');
 
@@ -322,7 +327,8 @@ async function exporter() {
   }
   const { data: mesFilms } = await db.from('films').select('*');
   const { data: mesLivres } = await db.from('books').select('*');
-  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals, films: mesFilms ?? [], livres: mesLivres ?? [] })], { type: 'application/json' }));
+  const { data: mesTextes } = await db.from('writings').select('*');
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals, films: mesFilms ?? [], livres: mesLivres ?? [], textes: mesTextes ?? [] })], { type: 'application/json' }));
   h('a', { href: url, download: `journal-2027-${iso(new Date())}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
@@ -378,6 +384,7 @@ async function afficher() {
     else if (page === 'jour') await fiche(numero, /^2027-\d\d-\d\d$/.test(parametre) ? parametre : aujourdhui());
     else if (page === 'films') await films(numero, parametre, location.hash.split('/')[2]);
     else if (page === 'livres') await livres(numero, parametre);
+    else if (page === 'ecrire') await ecrire(numero, parametre);
     else if (page === 'reglages') await reglages(numero);
     else await accueil(numero);
   } catch (e) {
