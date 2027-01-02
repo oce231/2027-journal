@@ -380,6 +380,12 @@ async function fiche(numero, jour) {
   if (brouillon) { modifie = true; sauver(); }
 }
 
+// Une table dont le script SQL n'est pas lancé est vide ; toute autre erreur arrête l'export.
+async function toutLire(table) {
+  const { data, error } = await db.from(table).select('*');
+  if (error && !['42P01', 'PGRST205'].includes(error.code)) throw error;
+  return data ?? [];
+}
 async function exporter() {
   toast('Préparation de la sauvegarde…');
   const [entries, photos, goals] = await Promise.all(['entries', 'photos', 'goals'].map(async (table) => {
@@ -394,14 +400,14 @@ async function exporter() {
     const blob = await ok(db.storage.from('photos').download(p.path));
     p.image = await new Promise((res) => { const l = new FileReader(); l.onload = () => res(l.result); l.readAsDataURL(blob); });
   }
-  const { data: mesFilms } = await db.from('films').select('*');
-  const { data: mesLivres } = await db.from('books').select('*');
-  const { data: mesTextes } = await db.from('writings').select('*');
-  const { data: mesActivites } = await db.from('activities').select('*');
-  const { data: mesEnvies } = await db.from('wishes').select('*');
-  const { data: mesBilans } = await db.from('reviews').select('*');
-  const { data: mesCoches } = await db.from('habit_logs').select('*');
-  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals, films: mesFilms ?? [], livres: mesLivres ?? [], textes: mesTextes ?? [], activites: mesActivites ?? [], envies: mesEnvies ?? [], bilans: mesBilans ?? [], habitudes: mesCoches ?? [] })], { type: 'application/json' }));
+  const mesFilms = await toutLire('films');
+  const mesLivres = await toutLire('books');
+  const mesTextes = await toutLire('writings');
+  const mesActivites = await toutLire('activities');
+  const mesEnvies = await toutLire('wishes');
+  const mesBilans = await toutLire('reviews');
+  const mesCoches = await toutLire('habit_logs');
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals, films: mesFilms, livres: mesLivres, textes: mesTextes, activites: mesActivites, envies: mesEnvies, bilans: mesBilans, habitudes: mesCoches })], { type: 'application/json' }));
   h('a', { href: url, download: `journal-2027-${iso(new Date())}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
@@ -444,6 +450,7 @@ async function reglages(numero) {
     } }), 'Mode sombre')),
     h('section', { className: 'carte peche' }, h('h2', {}, 'Mes données'),
       h('button', { type: 'button', onclick: () => exporter().catch((e) => toast(`Export impossible : ${e.message}`)) }, 'Télécharger une sauvegarde'),
+      boutonRestaurer(),
       h('button', { type: 'button', onclick: () => db.auth.signOut() }, 'Me déconnecter'))
   );
 }
