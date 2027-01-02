@@ -35,6 +35,9 @@ async function restaurer(sauvegarde) {
   await ajouter('reviews', miennes(sauvegarde.bilans), 'user_id,month');
   await ajouter('habit_logs', miennes(sauvegarde.habitudes).map((c) => ({ ...c, goal_id: objectifs.get(c.goal_id) ?? c.goal_id })), 'goal_id,day');
 
+  await ajouter('letters', miennes(sauvegarde.lettre), 'user_id');
+  await ajouter('moments', miennes(sauvegarde.moments));
+
   const deja = new Set((await ok(db.from('photos').select('id'))).map((p) => p.id));
   let photos = 0;
   for (const p of sauvegarde.photos ?? []) {

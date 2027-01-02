@@ -227,6 +227,11 @@ async function accueil(numero) {
   };
   const vignettes = (liste, page, image) => h('div', { className: 'trois' }, liste.map((x) => h('a', { className: 'polaroid', href: `#${page}/${x.id}` }, image(x), h('span', {}, x.titre))));
 
+  // Il y a un mois : le même jour du mois précédent (ou son dernier jour).
+  const d = dateDe(jour);
+  const avant = iso(new Date(d.getFullYear(), d.getMonth() - 1, Math.min(d.getDate(), new Date(d.getFullYear(), d.getMonth(), 0).getDate())));
+  const ancienne = fiches.find((f) => f.day === avant && rempli(f));
+
   montrer(
     h('header', {}, h('div', { className: 'entre' }, h('p', { className: 'date' }, dateLongue(jour)), h('a', { className: 'bouton', href: '#reglages' }, 'Réglages')), h('h1', {}, 'My 2027 Journal'),
       h('p', { className: 'manuscrit' }, 'Pas une année parfaite, une année dont on se souviendra.')),
@@ -236,6 +241,9 @@ async function accueil(numero) {
       h('a', { className: 'bouton', href: '#bilan' }, 'Bilan et rétrospective'),
       h('div', { className: 'stats' }, annuels.map(compteur),
         semaine.filter((g) => g.seed_key === 'ecriture').map((g) => h('div', {}, h('strong', {}, `${ecritures}/${g.target}`), 'écritures cette semaine')))),
+    ancienne ? h('section', { className: 'carte ciel scotch' }, h('h2', {}, 'Il y a un mois'),
+      h('p', {}, [ancienne.mood, (ancienne.texte || ancienne.souvenir || ancienne.citation || ancienne.activites).slice(0, 140)].filter(Boolean).join(' · ')),
+      h('a', { className: 'bouton', href: `#jour/${avant}` }, 'Relire cette page')) : null,
     h('section', { className: 'carte rose scotch' }, h('h2', {}, 'Aujourd’hui, je me sens…'),
       choixHumeur(humeur, (v) => { humeur = v; }),
       h('label', {}, 'Une phrase pour aujourd’hui', phrase),
@@ -253,6 +261,8 @@ async function accueil(numero) {
     h('section', { className: 'carte lavande' }, h('h2', {}, 'Prochains défis'),
       (envies ?? []).length ? envies.map((w) => h('p', {}, `☆ ${w.titre}`)) : h('p', {}, 'Rien de prévu pour l’instant.'),
       h('a', { className: 'bouton', href: '#envies' }, 'Voir mes envies')),
+    h('section', { className: 'carte rose' }, h('h2', {}, 'Pour plus tard'), h('p', {}, 'Ta lettre et ton bocal, à rouvrir le 31 décembre.'),
+      h('a', { className: 'bouton', href: '#souvenirs' }, 'Ouvrir')),
     h('section', { className: 'carte peche' }, h('h2', {}, 'Mes découvertes'),
       h('p', {}, 'Musique, sorties, apprentissages, projets…'),
       h('a', { className: 'bouton', href: '#activites' }, 'Ouvrir mes découvertes'),
@@ -407,7 +417,9 @@ async function exporter() {
   const mesEnvies = await toutLire('wishes');
   const mesBilans = await toutLire('reviews');
   const mesCoches = await toutLire('habit_logs');
-  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals, films: mesFilms, livres: mesLivres, textes: mesTextes, activites: mesActivites, envies: mesEnvies, bilans: mesBilans, habitudes: mesCoches })], { type: 'application/json' }));
+  const maLettre = await toutLire('letters');
+  const mesMoments = await toutLire('moments');
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), entries, photos, goals, films: mesFilms, livres: mesLivres, textes: mesTextes, activites: mesActivites, envies: mesEnvies, bilans: mesBilans, habitudes: mesCoches, lettre: maLettre, moments: mesMoments })], { type: 'application/json' }));
   h('a', { href: url, download: `journal-2027-${iso(new Date())}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
@@ -475,6 +487,7 @@ async function afficher() {
     else if (page === 'carte') await pageCarte(numero);
     else if (page === 'envies') await envies(numero);
     else if (page === 'bilan') await bilan(numero, parametre);
+    else if (page === 'souvenirs') await souvenirs(numero);
     else if (page === 'reglages') await reglages(numero);
     else await accueil(numero);
   } catch (e) {
